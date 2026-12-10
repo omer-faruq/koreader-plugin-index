@@ -39,10 +39,11 @@ purpose = "AI assistant for KOReader across many providers: ask about highlighte
 keywords = ["ai assistant", "x-ray", "characters", "highlight", "translate", "explain", "spoiler protection"]
 note = "A client, not an AI service. Users must supply their own provider key or a local model."
 
-[plugins."tachibana-shin/rakuyomi"]
+[plugins."yuuki-kagura/rakuyomi"]
 tier = "A"
 categories = ["content"]
 purpose = "Manga reader for KOReader: browse manga sources, download chapters and read them in KOReader itself, keeping track of what you have already read."
+keywords = ["manga", "comics"]
 
 [plugins."OctoNezd/zlibrary.koplugin"]
 tier = "A"
@@ -619,7 +620,7 @@ between = ["JorgeTheFox/koreader-dynamic-panelzoom", "Shac0x/maximum.koplugin"]
 say = "Both magnify part of a comic page, and they differ in how they decide what to magnify. Dynamic Panel Zoom finds the actual panels as you read and steps through them one at a time. Maximum does not look at the artwork: it splits the page into four fixed quadrants you zoom by two-finger tap, and adds rotation and splitting for landscape pages."
 
 [[distinctions]]
-between = ["KORComic/comicreader.koplugin", "tachibana-shin/rakuyomi"]
+between = ["KORComic/comicreader.koplugin", "yuuki-kagura/rakuyomi"]
 say = "Comic Reader improves how paged comics are displayed; Rakuyomi fetches manga from online sources. One is a reading experience, the other is where the content comes from."
 
 [[distinctions]]

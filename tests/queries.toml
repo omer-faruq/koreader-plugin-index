@@ -60,7 +60,7 @@ expect_top3 = ["iceyear/readeck.koplugin"]
 
 [[case]]
 query = "read manga and comics"
-expect_top3 = ["tachibana-shin/rakuyomi"]
+expect_top3 = ["yuuki-kagura/rakuyomi"]
 
 [[case]]
 query = "translate text while reading"
