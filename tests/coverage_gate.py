@@ -210,7 +210,68 @@ def the_owner_is_not_part_of_the_name():
     expect(live == ["Craftwork2720/foldermemory.koplugin"], live)
 
 
+def a_substitute_that_loses_does_not_fail():
+    """A repointed plugin left its curation behind, and curation ranks.
+
+    Tier and purpose are keyed by id on purpose -- a stranger's repository must
+    not inherit them by taking a name -- so the substitute competes without
+    them and can lose a query the original won. That is a line of TOML waiting
+    for a human, not ranking getting worse, and the site keeps publishing.
+    """
+    lost = test_queries.verdict(["new/rakuyomi"], ["new/rakuyomi"], ["a/x", "b/y", "c/z"])
+    expect(lost == "lost", lost)
+
+
+def a_live_answer_that_loses_still_fails():
+    """The id is where the file says it is. Nothing moved; ranking did."""
+    failed = test_queries.verdict(["a/first.koplugin"], None, ["x/one", "y/two", "z/three"])
+    expect(failed == "fail", failed)
+
+
+def a_substitute_that_wins_passes():
+    won = test_queries.verdict(["new/rakuyomi"], ["new/rakuyomi"], ["a/x", "new/rakuyomi"])
+    expect(won == "ok", won)
+
+
+def the_nightly_run_publishes_past_a_lost_ranking():
+    """Nobody is watching at 03:23, and nothing in the code changed overnight.
+
+    A case that passed yesterday and fails today failed because a stranger
+    edited a description or shipped a better plugin. A stale site is a worse
+    answer to that than one query ranking differently until somebody looks.
+    """
+    expect(test_queries.gate(failed=1, unjudged=0, total=22, unattended=True) == [],
+           "one lost ranking stopped the unattended build")
+
+
+def a_run_somebody_started_is_strict():
+    """A person pressed the button, usually after changing the code."""
+    reasons = test_queries.gate(failed=1, unjudged=0, total=22, unattended=False)
+    expect(len(reasons) == 1 and "1/22" in reasons[0], reasons)
+
+
+def a_moved_plugin_stops_neither():
+    for unattended in (True, False):
+        expect(test_queries.gate(failed=0, unjudged=2, total=22, unattended=unattended) == [],
+               f"two moved plugins stopped the build (unattended={unattended})")
+
+
+def a_suite_mostly_failing_stops_even_the_nightly():
+    """Churn takes out a case at a time. Six at once is a broken index."""
+    reasons = test_queries.gate(failed=4, unjudged=2, total=22, unattended=True)
+    expect(len(reasons) == 1 and "6/22" in reasons[0], reasons)
+    expect(test_queries.gate(failed=3, unjudged=2, total=22, unattended=True) == [],
+           "five of twenty-two is under the ceiling")
+
+
 for name, fn in [
+    ("the nightly run publishes past a lost ranking", the_nightly_run_publishes_past_a_lost_ranking),
+    ("a run somebody started is strict", a_run_somebody_started_is_strict),
+    ("a moved plugin stops neither kind of run", a_moved_plugin_stops_neither),
+    ("a suite mostly failing stops even the nightly", a_suite_mostly_failing_stops_even_the_nightly),
+    ("a repointed plugin losing does not stop the build", a_substitute_that_loses_does_not_fail),
+    ("a live answer losing still fails", a_live_answer_that_loses_still_fails),
+    ("a repointed plugin winning passes", a_substitute_that_wins_passes),
     ("an id that still exists is used as written", a_live_id_is_used_as_written),
     ("a moved repository repoints by name", a_moved_repository_repoints_by_name),
     ("one dead answer of two does not repoint", a_partly_live_case_is_not_repointed),

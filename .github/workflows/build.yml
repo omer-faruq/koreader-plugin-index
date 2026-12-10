@@ -65,8 +65,19 @@ jobs:
           TRANSLATE_API_KEY: ${{ secrets.TRANSLATE_API_KEY }}
         run: python scripts/build.py --mode "${{ steps.mode.outputs.mode }}"
 
+      # Strict when somebody pressed the button, lenient on the schedule. At
+      # 03:23 the code is what it was yesterday, so a ranking that moved was
+      # moved by a stranger's repository, and stopping here would leave the
+      # site on a stale index until a human edited a TOML file. The suite
+      # reports it as a warning on the run instead, and still refuses an index
+      # that fails its coverage floors or loses a quarter of its cases at once.
       - name: Quality tests
-        run: python scripts/test_queries.py
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            python scripts/test_queries.py --unattended
+          else
+            python scripts/test_queries.py
+          fi
 
       # That suite now also refuses a catalogue that can no longer be searched,
       # which is a failure the ranking cases cannot see: an entry scoring zero

@@ -294,7 +294,13 @@ is how curation stops depending on one person.
   expect_top3: [omer-faruq/webbrowser.koplugin]
 ```
 
-The build runs these after generating the index and fails loudly when a known
-answer falls out of the top three. Ranking is then tuned against measurements
-instead of intuition, and quality degrading over time becomes visible instead
-of silent.
+The build runs these after generating the index. A run somebody started fails
+loudly when a known answer falls out of the top three, so ranking is tuned
+against measurements instead of intuition.
+
+The scheduled run passes `--unattended` and does not fail on that. Overnight
+only the ecosystem changes, and a stale site is a worse answer to a stranger
+editing a description than one query ranking differently: the case is put on
+the run as a warning and the index is published. An index that breaches a
+coverage floor, or loses more than a quarter of its cases at once, is still
+refused in either mode.

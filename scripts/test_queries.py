@@ -1,11 +1,15 @@
 """Run the ranking quality suite against the freshly built index.
 
-Exits non-zero when a known answer drops out of the top three, so ranking
-quality degrading over time shows up as a failed build rather than as silently
-worse recommendations.
+Exits non-zero when a known answer drops out of the top three, so a change to
+the ranking that makes recommendations worse fails where its author sees it.
+
+With `--unattended`, which is how the scheduled build runs it, a lost ranking
+is reported and the build goes on: see `gate`.
 """
 
+import argparse
 import json
+import os
 import pathlib
 import sys
 import tomllib
@@ -96,6 +100,13 @@ MAX_SILENT_SHARE = 0.05
 # Only when nothing of that name is left anywhere is the case genuinely about
 # something the ecosystem no longer has. It is reported and skipped, not failed.
 #
+# A substitute can still lose the query its original won, and that is not a
+# failure either. Tier and purpose in curation.toml are keyed by id, on
+# purpose: a repository must not inherit a hand-given tier by taking a name.
+# So the substitute competes on its own README, without the curation that put
+# the original in the top three. What is missing is a line of TOML only a
+# human may write. It is reported, loudly, and the site keeps publishing.
+#
 # With a ceiling, because the same symptom has a second cause: if extraction
 # breaks or the index is truncated, *everything* goes missing at once, and a
 # suite that quietly skipped its way to green would be the worst possible
@@ -127,6 +138,47 @@ def resolve(expected, entries, by_id):
         return [], None
     moved = [e["id"] for e in entries if slug_of(rank.name_of(e)) in wanted]
     return moved, (moved or None)
+
+
+def verdict(live, substitutes, top):
+    """`ok`, `fail`, or `lost` for a repointed plugin that did not place."""
+    if any(want in top for want in live):
+        return "ok"
+    return "lost" if substitutes else "fail"
+
+
+def gate(failed, unjudged, total, unattended):
+    """Why this index must not be published; empty when it may be.
+
+    The same failed case means two different things. In a run somebody
+    started, the code or the curation has usually just changed, the author is
+    looking, and a known answer leaving the top three is theirs to fix before
+    it ships. In the scheduled run nothing changed but the ecosystem: an owner
+    rewrote a description, a newer plugin earned its place, an account was
+    closed. Refusing to publish then does not protect the ranking -- the new
+    ranking is simply what the catalogue now says -- it only freezes the site
+    on yesterday's index until a human turns up, and this build is meant to
+    need none.
+
+    So unattended, a failed case is excused the way a moved or vanished one
+    is, under the same ceiling. A few cases drifting is the world moving; most
+    of them at once is a broken index, and that still stops everything.
+    """
+    reasons = []
+    if failed and not unattended:
+        reasons.append(f"{failed}/{total} failed")
+    excused = unjudged + (failed if unattended else 0)
+    if excused > MAX_RETIRED_SHARE * total:
+        reasons.append(f"{excused}/{total} cases lost their answer, over the "
+                       f"{MAX_RETIRED_SHARE:.0%} ceiling -- that is an index "
+                       f"problem, not repositories going away")
+    return reasons
+
+
+def annotate(message):
+    """Put a warning on the run's summary page, where a green build is read."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning title=Ranking suite::{message}")
 
 
 def check_coverage(index):
@@ -161,6 +213,11 @@ def check_coverage(index):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
+    parser.add_argument("--unattended", action="store_true",
+                        help="report lost rankings instead of failing on them")
+    args = parser.parse_args()
+
     # The failure explanation prints stars and plugin names, and a Windows
     # console defaults to cp1252 -- so the one path that says why a case failed
     # died with a UnicodeEncodeError instead of saying anything, on the machine
@@ -188,7 +245,7 @@ def main():
     print(f"{len(cases)} queries against {len(entries)} plugins\n")
 
     by_id = {e["id"]: e for e in entries}
-    failures, retired, moved = [], [], []
+    failures, retired, moved, lost = [], [], [], []
     for case in cases:
         query = case["query"]
         expected = case["expect_top3"]
@@ -208,13 +265,13 @@ def main():
         # Any one of the expected answers in the top three is a pass: several
         # cases legitimately have more than one right answer, and the point is
         # that the user is shown something that solves their problem.
-        hit = any(want in top for want in live)
-        print(f"  {'ok  ' if hit else 'FAIL'}  {query}")
-        if not hit:
+        outcome = verdict(live, substitutes, top)
+        print(f"  {'FAIL' if outcome == 'fail' else outcome.ljust(4)}  {query}")
+        if outcome != "ok":
             print(f"          expected one of: {', '.join(live)}")
             print(f"          got:             {', '.join(top) or '(nothing)'}")
             explain_failure(entries, query, live, top)
-            failures.append(query)
+            (lost if outcome == "lost" else failures).append((query, expected, live))
 
     print()
     if moved:
@@ -228,19 +285,39 @@ def main():
         for query in retired:
             print(f"  {query}")
         print()
-    too_many = len(retired) > MAX_RETIRED_SHARE * len(cases)
-    if failures or coverage_problems or too_many:
-        if failures:
-            print(f"{len(failures)}/{len(cases)} failed", file=sys.stderr)
-        if coverage_problems:
-            print(f"{len(coverage_problems)} coverage floor(s) breached", file=sys.stderr)
-        if too_many:
-            print(f"{len(retired)}/{len(cases)} cases have no answer left in the index, "
-                  f"over the {MAX_RETIRED_SHARE:.0%} ceiling -- that is an index "
-                  f"problem, not repositories going away", file=sys.stderr)
+    if lost:
+        print(f"{len(lost)} repointed case(s) no longer place. The plugin moved and its "
+              f"curation did not follow -- repoint the id in curation.toml and {CASES.name}:")
+        for query, expected, live in lost:
+            print(f"  {query}: {', '.join(expected)} -> {', '.join(live)}")
+            annotate(f"'{query}': {', '.join(expected)} is gone and "
+                     f"{', '.join(live)} does not place without its curation. "
+                     f"Repoint the id in curation.toml and {CASES.name}.")
+        print()
+    if failures and args.unattended:
+        print(f"{len(failures)} case(s) lost their ranking and nobody is here to "
+              f"judge why. Published anyway -- look at curation.toml and {CASES.name}:")
+        for query, _, live in failures:
+            print(f"  {query}: {', '.join(live)}")
+            annotate(f"'{query}': {', '.join(live)} is no longer in the top "
+                     f"{TOP_N}. Published anyway; the run's log says what won.")
+        print()
+
+    # Counted together: both are cases the suite could not really judge.
+    unjudged = len(retired) + len(lost)
+    reasons = gate(len(failures), unjudged, len(cases), args.unattended)
+    if coverage_problems:
+        reasons.append(f"{len(coverage_problems)} coverage floor(s) breached")
+    if reasons:
+        for reason in reasons:
+            print(reason, file=sys.stderr)
         return 1
-    judged = len(cases) - len(retired)
-    print(f"all {judged} passed" + (f" ({len(retired)} skipped)" if retired else ""))
+    drifted = len(failures)   # only non-zero here when unattended
+    judged = len(cases) - unjudged - drifted
+    notes = [f"{len(retired)} skipped"] if retired else []
+    notes += [f"{len(lost)} waiting on curation"] if lost else []
+    notes += [f"{drifted} lost their ranking"] if drifted else []
+    print(f"all {judged} passed" + (f" ({', '.join(notes)})" if notes else ""))
     return 0
 
 
