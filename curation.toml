@@ -478,6 +478,15 @@ categories = ["files"]
 purpose = "Gets files onto the e-reader through a Telegram bot of your own: message the bot a document and download it from KOReader into a folder you choose."
 keywords = ["telegram", "download", "transfer", "files", "bot"]
 
+# --- a fork, named by hand: no query returns an unstarred fork, so it would
+# --- be absent rather than low-ranked. No tier -- the fork rule sets that, and
+# --- its author is not the one to overrule it.
+
+[plugins."ci-c/readingruler.koplugin"]
+categories = ["reading"]
+purpose = "Fork of Syakhisk's Reading Ruler: the same movable underline, with the navigation rebuilt from the document's own text boxes -- columns detected and ordered geometrically, lines or words walked as one flat sequence that zoom, pan, direction changes and page turns never reorder -- plus word-by-word mode, keyboard control, Dispatcher actions and autoturn."
+keywords = ["ruler", "focus", "guided reading", "underline", "fork", "word mode", "keyboard", "autoturn"]
+
 
 # -------------------------------------------------------------------- glossary
 #
@@ -631,6 +640,10 @@ say = "Four ways to WeChat Reading, three of them from one root. finlater's is t
 between = ["Merpyzf/pinyinime.koplugin", "gytwo/pinyin_enhancement.koplugin", "zhouwt/pinyin.koplugin"]
 say = "One word, three plugins: two for typing Chinese and one for reading it. Pinyin IME is the deeper of the two typists -- a full word list, whole-sentence input, five double-pinyin schemes and personalised learning, all offline. Pinyin Enhancement is the lighter one: a candidate bar over KOReader's own pinyin keyboard, ordered by how often you pick a word, with extra dictionaries you can add yourself. Pinyin for KOReader types nothing at all; it prints pinyin above the characters on the page as you read."
 
+[[distinctions]]
+between = ["Syakhisk/readingruler.koplugin", "ci-c/readingruler.koplugin"]
+say = "The same plugin, one a fork of the other. Syakhisk's is the original Reading Ruler: a movable underline you tap, swipe or gesture into place. The fork keeps that idea and rebuilds what moves it -- navigation follows the document's geometry rather than its text stream, in line or word units, with keyboard control, Dispatcher actions and autoturn -- and its NAVIGATION.md documents the model."
+
 
 # ------------------------------------------------------------------- discovery
 #
@@ -656,4 +669,7 @@ say = "One word, three plugins: two for typing Chinese and one for reading it. P
 extra_plugins = [
   # main.lua and _meta.lua at the root, MIT licensed, no topics, no description.
   "iamnotwassim/focusruler",
+  # An unstarred fork, so both .koplugin queries skip it: the bare one excludes
+  # forks and the fork one asks for a star.
+  "ci-c/readingruler.koplugin",
 ]
